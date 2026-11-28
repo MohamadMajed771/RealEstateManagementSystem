@@ -1,0 +1,24 @@
+@page
+@model ConfirmEmailModel
+@{ ViewData["Title"] = "Email confirmation"; }
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4 text-center">
+                @if (Model.IsConfirmed)
+                {
+                    <h2 class="h4 text-success mb-3">Email confirmed</h2>
+                    <p>Your email address has been verified. You can log in now.</p>
+                    <a asp-page="./Login" class="btn btn-primary">Log in</a>
+                }
+                else
+                {
+                    <h2 class="h4 text-danger mb-3">Confirmation failed</h2>
+                    <p>The confirmation link is invalid, expired, or has already been used.</p>
+                    <a asp-page="./ResendEmailConfirmation">Resend email confirmation</a>
+                }
+            </div>
+        </div>
+    </div>
+</div>

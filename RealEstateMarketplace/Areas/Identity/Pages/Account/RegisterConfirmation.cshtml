@@ -34,6 +34,23 @@
                         confirmation link to activate your account.
                     </p>
 
+                    @if (TempData["EmailFailed"] is true)
+                    {
+                        <div class="alert alert-warning text-start">
+                            The email could not be sent (mail server unreachable).
+                            @if (TempData["ConfirmLink"] is string link)
+                            {
+                                <div class="mt-2">Development mode: confirm directly with
+                                    <a href="@link">this confirmation link</a>.</div>
+                            }
+                            else
+                            {
+                                <div class="mt-2">Try again later from
+                                    <a asp-area="Identity" asp-page="/Account/ResendEmailConfirmation">Resend confirmation</a>.</div>
+                            }
+                        </div>
+                    }
+
                     <a asp-area="Identity"
                        asp-page="/Account/Login"
                        class="btn btn-primary">

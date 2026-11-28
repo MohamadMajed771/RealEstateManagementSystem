@@ -76,10 +76,25 @@ public class ResendEmailConfirmationModel : PageModel
             pageHandler: null,
             values: new { userId = userId, code = code },
             protocol: Request.Scheme)!;
-        await _emailSender.SendEmailAsync(
-            Input.Email,
-            "Confirm your email",
-            $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
+        try
+        {
+            await _emailSender.SendEmailAsync(
+                Input.Email,
+                "Confirm your email",
+                $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
+        }
+        catch (Exception)
+        {
+            // Mail server unreachable: in development show the link instead of crashing.
+            if (HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsDevelopment())
+            {
+                TempData["EmailFailed"] = true;
+                TempData["ConfirmLink"] = callbackUrl;
+                return RedirectToPage("./RegisterConfirmation", new { email = Input.Email });
+            }
+            ModelState.AddModelError(string.Empty, "The email could not be sent. Please try again later.");
+            return Page();
+        }
 
         ModelState.AddModelError(string.Empty, "Verification email sent. Please check your email.");
         return Page();

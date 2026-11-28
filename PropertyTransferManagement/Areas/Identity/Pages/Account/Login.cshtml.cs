@@ -5,27 +5,23 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using PropertyTransferManagement.Models;
-using PropertyTransferManagement.Services.Identity;
 
 namespace PropertyTransferManagement.Areas.Identity.Pages.Account
 {
     /// <summary>
-    /// Login. An unverified account is sent to the code page (with a fresh
-    /// code), and deactivated accounts cannot sign in.
+    /// Login. An unconfirmed account is asked to open its confirmation link,
+    /// and deactivated accounts cannot sign in.
     /// </summary>
     [AllowAnonymous]
     public class LoginModel : PageModel
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly EmailVerificationService _verification;
 
-        public LoginModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager,
-            EmailVerificationService verification)
+        public LoginModel(SignInManager<ApplicationUser> signInManager, UserManager<ApplicationUser> userManager)
         {
             _signInManager = signInManager;
             _userManager = userManager;
-            _verification = verification;
         }
 
         [BindProperty]
@@ -78,10 +74,10 @@ namespace PropertyTransferManagement.Areas.Identity.Pages.Account
                     return Page();
                 }
 
-                // Right password, email not verified yet: send a code and go to the code page.
-                await _verification.SendCodeAsync(user);
-                TempData["VerifyEmail"] = user.Email;
-                return RedirectToPage("./VerifyEmail", new { sent = true });
+                // Right password, email not confirmed yet: point to the resend link.
+                ModelState.AddModelError(string.Empty,
+                    "Please confirm your email first. Use \"Resend email confirmation\" if the link didn't arrive.");
+                return Page();
             }
 
             var result = await _signInManager.PasswordSignInAsync(

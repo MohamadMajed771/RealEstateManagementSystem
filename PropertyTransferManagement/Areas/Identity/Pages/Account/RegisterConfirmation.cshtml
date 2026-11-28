@@ -1,0 +1,35 @@
+@page
+@model RegisterConfirmationModel
+@{ ViewData["Title"] = "Check your email"; }
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
+            <div class="card-body p-4 text-center">
+                <h2 class="h4 mb-3">Check your email</h2>
+                <p>We have sent a confirmation link to:</p>
+                <p class="fw-bold">@Model.Email</p>
+                <p class="text-muted">Open the email and click the link to activate your account.</p>
+
+                @if (TempData["EmailFailed"] is true)
+                {
+                    <div class="alert alert-warning text-start">
+                        The email could not be sent (mail server unreachable).
+                        @if (TempData["ConfirmLink"] is string link)
+                        {
+                            <div class="mt-2">Development mode: confirm directly with
+                                <a href="@link">this confirmation link</a>.</div>
+                        }
+                        else
+                        {
+                            <div class="mt-2">Try again later from
+                                <a asp-page="./ResendEmailConfirmation">Resend email confirmation</a>.</div>
+                        }
+                    </div>
+                }
+
+                <a asp-page="./Login" class="btn btn-primary">Go to login</a>
+            </div>
+        </div>
+    </div>
+</div>

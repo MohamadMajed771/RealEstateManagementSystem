@@ -15,16 +15,19 @@ namespace RealEstateMarketplace.Areas.Identity.Pages.Account
     public class RegisterModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly EmailVerificationService _verification;
+        private readonly IEmailSender _emailSender;
+        private readonly IWebHostEnvironment _env;
         private readonly ILogger<RegisterModel> _logger;
 
         public RegisterModel(
             UserManager<ApplicationUser> userManager,
-            EmailVerificationService verification,
+            IEmailSender emailSender,
+            IWebHostEnvironment env,
             ILogger<RegisterModel> logger)
         {
             _userManager = userManager;
-            _verification = verification;
+            _emailSender = emailSender;
+            _env = env;
             _logger = logger;
         }
 
@@ -123,13 +126,43 @@ namespace RealEstateMarketplace.Areas.Identity.Pages.Account
 
                 // No privileged role is assigned during registration.
 
-                // Spec §2: a verification code is emailed and typed on
-                // the next page; the account is active once it matches.
-                await _verification.SendCodeAsync(user);
+                // A confirmation link is emailed; the account is active
+                // once the link is opened.
+                var code = await _userManager
+                    .GenerateEmailConfirmationTokenAsync(user);
+
+                code = WebEncoders.Base64UrlEncode(
+                    Encoding.UTF8.GetBytes(code));
+
+                var callbackUrl = Url.Page(
+                    "/Account/ConfirmEmail",
+                    pageHandler: null,
+                    values: new { area = "Identity", userId = user.Id, code, returnUrl },
+                    protocol: Request.Scheme)!;
+
+                try
+                {
+                    await _emailSender.SendEmailAsync(
+                        user.Email!,
+                        "Confirm your RealEstateMarketplace account",
+                        $"Please confirm your account by " +
+                        $"<a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>" +
+                        "clicking here</a>.");
+                }
+                catch (Exception ex)
+                {
+                    // Don't crash registration when the mail server is unreachable.
+                    _logger.LogError(ex,
+                        "Confirmation email to {Email} could not be sent. Link: {Link}",
+                        user.Email, callbackUrl);
+                    TempData["EmailFailed"] = true;
+                    if (_env.IsDevelopment())
+                        TempData["ConfirmLink"] = callbackUrl;
+                }
 
                 return RedirectToPage(
-                    "/Account/VerifyEmail",
-                    new { email = user.Email, sent = true });
+                    "/Account/RegisterConfirmation",
+                    new { email = user.Email });
             }
 
             foreach (var error in result.Errors)

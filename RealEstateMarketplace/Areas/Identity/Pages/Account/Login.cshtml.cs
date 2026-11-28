@@ -178,8 +178,10 @@ public class LoginModel : PageModel
                 if (unverified != null &&
                     await _userManager.CheckPasswordAsync(unverified, Input.Password))
                 {
-                    // Email not verified yet: go to the code page
-                    return RedirectToPage("./VerifyEmail", new { email = Input.Email });
+                    // Email not confirmed yet: offer to resend the confirmation link
+                    ModelState.AddModelError(string.Empty,
+                        "Please confirm your email first. Use \"Resend email confirmation\" if the link didn't arrive.");
+                    return Page();
                 }
 
                 if (unverified != null)

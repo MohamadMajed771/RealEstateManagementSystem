@@ -1,27 +1,35 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text;
+using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.UI.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.WebUtilities;
 using PropertyTransferManagement.Models;
-using PropertyTransferManagement.Services.Identity;
 
 namespace PropertyTransferManagement.Areas.Identity.Pages.Account
 {
     /// <summary>
-    /// Registration (spec §20): email + password, then a 6-digit code is
-    /// emailed and must be entered before the account can sign in.
+    /// Registration (spec §20): email + password, then a confirmation link is
+    /// emailed and must be opened before the account can sign in.
     /// </summary>
     [AllowAnonymous]
     public class RegisterModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly EmailVerificationService _verification;
+        private readonly IEmailSender _emailSender;
+        private readonly IWebHostEnvironment _env;
+        private readonly ILogger<RegisterModel> _logger;
 
-        public RegisterModel(UserManager<ApplicationUser> userManager, EmailVerificationService verification)
+        public RegisterModel(UserManager<ApplicationUser> userManager, IEmailSender emailSender,
+            IWebHostEnvironment env, ILogger<RegisterModel> logger)
         {
             _userManager = userManager;
-            _verification = verification;
+            _emailSender = emailSender;
+            _env = env;
+            _logger = logger;
         }
 
         [BindProperty]
@@ -59,10 +67,8 @@ namespace PropertyTransferManagement.Areas.Identity.Pages.Account
             if (user != null && !user.EmailConfirmed)
             {
                 // Nobody has proven they own this email yet, so a new sign-up takes
-                // the account over (the code still only goes to the real inbox).
+                // the account over (the link still only goes to the real inbox).
                 // This stops a stranger from blocking an email by registering it first.
-                // The security stamp is kept, so a code already sent to this inbox
-                // (codes are limited to one a minute) still works.
                 user.FirstName = Input.FirstName.Trim();
                 user.LastName = Input.LastName.Trim();
                 result = IdentityResult.Success;
@@ -97,10 +103,25 @@ namespace PropertyTransferManagement.Areas.Identity.Pages.Account
                 return Page();
             }
 
-            await _verification.SendCodeAsync(user);
+            var code = await _userManager.GenerateEmailConfirmationTokenAsync(user);
+            code = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(code));
+            var callbackUrl = Url.Page("/Account/ConfirmEmail", pageHandler: null,
+                values: new { area = "Identity", userId = user.Id, code }, protocol: Request.Scheme)!;
 
-            TempData["VerifyEmail"] = email;
-            return RedirectToPage("./VerifyEmail", new { sent = true });
+            try
+            {
+                await _emailSender.SendEmailAsync(email, "Confirm your Transfer Service account",
+                    $"Please confirm your account by <a href='{HtmlEncoder.Default.Encode(callbackUrl)}'>clicking here</a>.");
+            }
+            catch (Exception ex)
+            {
+                // Don't crash registration when the mail server is unreachable.
+                _logger.LogError(ex, "Confirmation email to {Email} could not be sent. Link: {Link}", email, callbackUrl);
+                TempData["EmailFailed"] = true;
+                if (_env.IsDevelopment()) TempData["ConfirmLink"] = callbackUrl;
+            }
+
+            return RedirectToPage("./RegisterConfirmation", new { email });
         }
     }
 }

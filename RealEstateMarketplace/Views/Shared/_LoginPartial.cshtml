@@ -8,6 +8,10 @@
 <ul class="navbar-nav">
     @if (SignInManager.IsSignedIn(User))
     {
+        var me = await UserManager.GetUserAsync(User);
+        var displayName = $"{me?.FirstName} {me?.LastName}".Trim();
+        if (displayName.Length == 0) { displayName = User.Identity?.Name ?? ""; }
+
         <li class="nav-item">
             <a class="nav-link text-dark"
                asp-controller="Profile"
@@ -21,7 +25,7 @@
                asp-area="Identity"
                asp-page="/Account/Manage/Index"
                title="Manage">
-                Hello @User.Identity?.Name!
+                Hello @displayName!
             </a>
         </li>
 
